@@ -1,0 +1,60 @@
+import { useState } from 'react';
+import { Eye, HeartPulse, Pill, Thermometer } from 'lucide-react';
+import { ILLUSTRATION_ASSETS } from '../data/clinicalData';
+import type { IllustrationKey } from '../types/clinical';
+
+interface ClinicalIllustrationProps {
+  illustrationKey: IllustrationKey;
+  alt: string;
+  className?: string;
+}
+
+const FALLBACK_LABELS: Record<
+  IllustrationKey,
+  { label: string; Icon: typeof Eye }
+> = {
+  eye_care: { label: '眼科術後與點藥照護圖示', Icon: Eye },
+  wound_care: { label: '傷口清潔與敷料照護圖示', Icon: HeartPulse },
+  medication_guide: { label: '慢性病安全用藥指導圖示', Icon: Pill },
+  fever_peds: { label: '體溫監測與補水照護圖示', Icon: Thermometer },
+};
+
+export function ClinicalIllustration({
+  illustrationKey,
+  alt,
+  className = '',
+}: ClinicalIllustrationProps) {
+  const [hasError, setHasError] = useState(false);
+  const src = ILLUSTRATION_ASSETS[illustrationKey];
+  const fallback = FALLBACK_LABELS[illustrationKey] || FALLBACK_LABELS.eye_care;
+  const FallbackIcon = fallback.Icon;
+
+  if (hasError || !src) {
+    return (
+      <div
+        className={`flex aspect-[4/3] w-full flex-col items-center justify-center gap-3 rounded-xl border border-[#E2E8F0] bg-[#F0FDFA] p-6 text-center ${className}`}
+        role="img"
+        aria-label={alt}
+      >
+        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#CCFBF1] text-[#0F766E]">
+          <FallbackIcon className="h-7 w-7" aria-hidden="true" />
+        </div>
+        <p className="text-sm font-medium text-[#0F766E]">{fallback.label}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] ${className}`}
+    >
+      <img
+        src={src}
+        alt={alt}
+        referrerPolicy="no-referrer"
+        onError={() => setHasError(true)}
+        className="aspect-[4/3] w-full object-cover"
+      />
+    </div>
+  );
+}

@@ -1,0 +1,6 @@
+{
+  "name": "衛教多語通 · MediBridge Lingua",
+  "description": "多國語言智慧醫療衛教平台 — 結合醫護處置勾選、Gemini 醫療白話降維翻譯、多語語音朗讀 (TTS)、Teach-Back 防錯測驗與雙語溝通字卡的雙向互動 RWA 應用。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
