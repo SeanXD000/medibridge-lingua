@@ -27,6 +27,10 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
 
+// Text-generation models. Override in .env if your API key has access to other models.
+const PRIMARY_TEXT_MODEL = process.env.GEMINI_TEXT_MODEL || 'gemini-3.1-flash-lite';
+const FALLBACK_TEXT_MODEL = process.env.GEMINI_FALLBACK_MODEL || 'gemini-4-hydrogen';
+
 const LANGUAGE_NAMES: Record<TargetLanguage, string> = {
   vi: 'Vietnamese (Tiếng Việt)',
   id: 'Indonesian (Bahasa Indonesia)',
@@ -557,15 +561,15 @@ ${customNotesZh || '無額外補充'}
 
       let parsed: GeminiPackageOutput;
       try {
-        parsed = await generateWithModel('gemini-4-hydrogen', prompt, 3);
+        parsed = await generateWithModel(PRIMARY_TEXT_MODEL, prompt, 3);
       } catch (primaryError) {
         if (!isTransientGeminiError(primaryError)) {
           throw primaryError;
         }
         console.warn(
-          'gemini-4-hydrogen temporarily unavailable, falling back to gemini-3.1-flash-lite',
+          `${PRIMARY_TEXT_MODEL} temporarily unavailable (status ${getErrorStatusCode(primaryError) ?? 'unknown'}), falling back to ${FALLBACK_TEXT_MODEL}`,
         );
-        parsed = await generateWithModel('gemini-3.1-flash-lite', prompt, 2);
+        parsed = await generateWithModel(FALLBACK_TEXT_MODEL, prompt, 2);
       }
 
       // Guard against model drifting into English when non-English targetLanguage is requested
@@ -576,7 +580,7 @@ ${customNotesZh || '無額外補充'}
         const correctivePrompt = `${prompt}\n\n【極重要修正要求】：上一次輸出誤用了英文，請務必將所有 *Translated 欄位完全改寫為「${languageLabel}」，不可出現英文句子！`;
         try {
           const retried = await generateWithModel(
-            'gemini-4-hydrogen',
+            PRIMARY_TEXT_MODEL,
             correctivePrompt,
             2,
           );
@@ -584,7 +588,7 @@ ${customNotesZh || '無額外補充'}
             parsed = retried;
           } else {
             const fallbackRetried = await generateWithModel(
-              'gemini-3.1-flash-lite',
+              FALLBACK_TEXT_MODEL,
               correctivePrompt,
               2,
             );
@@ -592,7 +596,7 @@ ${customNotesZh || '無額外補充'}
           }
         } catch {
           const fallbackRetried = await generateWithModel(
-            'gemini-3.1-flash-lite',
+            FALLBACK_TEXT_MODEL,
             correctivePrompt,
             2,
           );
