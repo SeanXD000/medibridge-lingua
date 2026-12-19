@@ -20,6 +20,9 @@ import {
   Utensils,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import { CASE_PRESETS } from '../data/casePresets';
+import type { ParsedPatientRecord } from '../services/patientRecordImport';
+import { PatientRecordImport } from './PatientRecordImport';
 import {
   DEPARTMENTS,
   LANGUAGE_OPTIONS,
@@ -29,6 +32,7 @@ import {
 } from '../data/clinicalData';
 import type {
   CareSetting,
+  CasePreset,
   CustomMedicationInput,
   DepartmentId,
   EducationTemplate,
@@ -191,6 +195,13 @@ export function ClinicianWorkbench({
   const [targetLanguage, setTargetLanguage] = useState<TargetLanguage>('vi');
   const [customNotesZh, setCustomNotesZh] = useState<string>('');
   const [copiedUrl, setCopiedUrl] = useState<boolean>(false);
+  const [activePresetId, setActivePresetId] = useState<string | null>(null);
+
+  const departmentPresets = useMemo(
+    () => CASE_PRESETS.filter((p) => p.departmentId === selectedDepartment),
+    [selectedDepartment],
+  );
+  const activePreset = CASE_PRESETS.find((p) => p.id === activePresetId) ?? null;
 
   const filteredTemplates = useMemo(
     () => templates.filter((t) => t.departmentId === selectedDepartment),
@@ -303,7 +314,97 @@ export function ClinicianWorkbench({
     setCustomMedications((prev) => prev.filter((m) => m.id !== id));
   };
 
+  /** Replaces the whole form selection in one go (used by case presets and record import). */
+  const applyCaseSettings = (opts: {
+    departmentId: DepartmentId;
+    careSetting: CareSetting;
+    templateIds: string[];
+    medicationIds: string[];
+    followUp?: { date: string; time?: string; noteZh?: string };
+    notesZh: string;
+    presetId: string | null;
+  }) => {
+    setSelectedDepartment(opts.departmentId);
+    setCareSetting(opts.careSetting);
+    setSelectedTemplateIds(opts.templateIds);
+    setSelectedMedicationIds(opts.medicationIds);
+    setCustomMedications([]);
+    setShowCustomMedForm(false);
+    setFollowUpDate(opts.followUp?.date ?? '');
+    setFollowUpTime(opts.followUp?.time ?? '09:00');
+    setFollowUpNoteZh(opts.followUp?.noteZh ?? '');
+    setCustomNotesZh(opts.notesZh);
+    setActivePresetId(opts.presetId);
+  };
+
+  const handleApplyPreset = (preset: CasePreset) => {
+    applyCaseSettings({
+      departmentId: preset.departmentId,
+      careSetting: preset.careSetting,
+      templateIds: preset.templateIds,
+      medicationIds: preset.medicationIds,
+      ...(preset.followUpDays
+        ? {
+            followUp: {
+              date: addDaysIso(preset.followUpDays),
+              ...(preset.followUpNoteZh ? { noteZh: preset.followUpNoteZh } : {}),
+            },
+          }
+        : {}),
+      notesZh: preset.defaultNotesZh ?? '',
+      presetId: preset.id,
+    });
+  };
+
+  const handleApplyImportedRecord = (record: ParsedPatientRecord) => {
+    const preset = record.preset;
+    const departmentId = preset?.departmentId ?? record.departmentId ?? selectedDepartment;
+    const templateIds =
+      preset?.templateIds ??
+      templates
+        .filter((t) => t.departmentId === departmentId)
+        .slice(0, 1)
+        .map((t) => t.id);
+    // Medications listed in the record replace the preset's; allergies always win.
+    const blocked = new Set(record.allergyBlocked.map((b) => b.medicationId));
+    const medicationIds = (
+      record.hasMedicationList ? record.medicationIds : (preset?.medicationIds ?? [])
+    ).filter((id) => !blocked.has(id));
+    const followUpNoteZh = record.followUpNoteZh ?? preset?.followUpNoteZh;
+    const followUp = record.followUpDate
+      ? {
+          date: record.followUpDate,
+          ...(record.followUpTime ? { time: record.followUpTime } : {}),
+          ...(followUpNoteZh ? { noteZh: followUpNoteZh } : {}),
+        }
+      : preset?.followUpDays
+        ? {
+            date: addDaysIso(preset.followUpDays),
+            ...(preset.followUpNoteZh ? { noteZh: preset.followUpNoteZh } : {}),
+          }
+        : undefined;
+    const notesZh = [
+      preset?.defaultNotesZh,
+      record.notesZh,
+      record.allergiesZh ? `藥物過敏：${record.allergiesZh}` : '',
+    ]
+      .filter(Boolean)
+      .join('；');
+
+    applyCaseSettings({
+      departmentId,
+      careSetting: record.careSetting ?? preset?.careSetting ?? careSetting,
+      templateIds,
+      medicationIds,
+      ...(followUp ? { followUp } : {}),
+      notesZh,
+      presetId: preset?.id ?? null,
+    });
+    if (record.targetLanguage) setTargetLanguage(record.targetLanguage);
+  };
+
   const handleDepartmentChange = (deptId: DepartmentId) => {
+    setActivePresetId(null);
     setSelectedDepartment(deptId);
     const deptTemplates = templates.filter((t) => t.departmentId === deptId);
     if (deptTemplates.length > 0) {
@@ -566,7 +667,7 @@ export function ClinicianWorkbench({
           建立外籍病患專屬多語衛教包
         </h1>
         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[#475569]">
-          勾選科別處置項目並選擇病患母語，系統將自動改寫為淺顯易懂的照護步驟、配對雙語語音朗讀與 Teach-Back 防錯測驗，並產出可立即掃描的 QR Code。
+          匯入病歷或點選常見手術／病例即可自動帶入設定，也可手動勾選科別處置項目並選擇病患母語。系統將自動改寫為淺顯易懂的照護步驟、配對雙語語音朗讀與 Teach-Back 防錯測驗，並產出可立即掃描的 QR Code。
         </p>
       </div>
 
@@ -577,6 +678,9 @@ export function ClinicianWorkbench({
           onSubmit={handleSubmit}
           className="no-print space-y-6 rounded-2xl border border-[#E2E8F0] bg-white p-6 lg:col-span-7"
         >
+          {/* Step 0: Optional patient record import (parsed locally in the browser) */}
+          <PatientRecordImport onApply={handleApplyImportedRecord} />
+
           {/* Care Setting Mode Switcher + Step 1: Department Filter */}
           <div className="space-y-5">
             <div>
@@ -688,6 +792,90 @@ export function ClinicianWorkbench({
               <p className="mt-2.5 text-xs text-[#64748B]">
                 {activeDepartmentMeta.summaryZh}
               </p>
+
+              {/* Common surgeries / cases under the selected department */}
+              {departmentPresets.length > 0 && (
+                <div className="mt-4">
+                  <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <h3 className="text-sm font-semibold text-[#0F172A]">
+                      常見手術／病例
+                    </h3>
+                    <span className="text-xs text-[#64748B]">
+                      點選後自動帶入下方衛教、用藥、照護情境與回診日
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {departmentPresets.map((preset) => {
+                      const isActive = preset.id === activePresetId;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          aria-pressed={isActive}
+                          onClick={() => handleApplyPreset(preset)}
+                          className={`cursor-pointer rounded-xl border p-3 text-left transition-colors ${
+                            isActive
+                              ? 'border-[#0F766E] bg-[#F0FDFA]'
+                              : 'border-[#E2E8F0] bg-white hover:border-[#5EEAD4] hover:bg-[#F8FAFC]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={`text-sm font-semibold ${
+                                isActive ? 'text-[#0F766E]' : 'text-[#0F172A]'
+                              }`}
+                            >
+                              {preset.nameZh}
+                            </span>
+                            <span
+                              className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                                preset.careSetting === 'inpatient'
+                                  ? 'bg-[#FEF3C7] text-[#92400E]'
+                                  : 'bg-[#E0F2FE] text-[#075985]'
+                              }`}
+                            >
+                              {preset.stageZh}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-xs text-[#475569]">
+                            {preset.descriptionZh}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {activePreset && (
+                    <div
+                      role="status"
+                      className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#0F766E] bg-[#F0FDFA] p-3.5"
+                    >
+                      <div className="flex min-w-0 flex-1 items-start gap-2">
+                        <CheckCircle2
+                          className="mt-0.5 h-4.5 w-4.5 shrink-0 text-[#0F766E]"
+                          aria-hidden="true"
+                        />
+                        <p className="text-xs leading-relaxed text-[#0F172A]">
+                          <strong>
+                            已套用「{activePreset.nameZh}（{activePreset.stageZh}）」
+                          </strong>
+                          ：{selectedTemplates.length} 項衛教、{totalCheckedMedCount} 項用藥
+                          {followUpDate ? `、回診 ${followUpDate}` : ''}。
+                          沒有需要補充的話，可以直接產生衛教包；也可以繼續調整下方設定。
+                        </p>
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={!canGenerate}
+                        className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-[#0F766E] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#115E59] disabled:cursor-not-allowed disabled:bg-[#94A3B8]"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                        {isGenerating ? '產生中…' : '直接產生衛教包'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 

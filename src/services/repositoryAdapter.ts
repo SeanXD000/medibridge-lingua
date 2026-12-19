@@ -83,27 +83,18 @@ class FirestoreClinicalRepository implements RepositoryAdapter {
   }
 
   async listTemplates(): Promise<EducationTemplate[]> {
+    // The templates in clinicalData.ts are the source of truth. Refresh the
+    // cached copy whenever it differs, so edits to existing templates (not just
+    // newly added ones) reach browsers that already have a cache.
     try {
-      const raw = localStorage.getItem(STORAGE_KEYS.TEMPLATES);
-      if (!raw) {
-        localStorage.setItem(
-          STORAGE_KEYS.TEMPLATES,
-          JSON.stringify(EDUCATION_TEMPLATES),
-        );
-        return EDUCATION_TEMPLATES;
+      const latest = JSON.stringify(EDUCATION_TEMPLATES);
+      if (localStorage.getItem(STORAGE_KEYS.TEMPLATES) !== latest) {
+        localStorage.setItem(STORAGE_KEYS.TEMPLATES, latest);
       }
-      const parsed = JSON.parse(raw) as EducationTemplate[];
-      if (!Array.isArray(parsed) || parsed.length < EDUCATION_TEMPLATES.length) {
-        localStorage.setItem(
-          STORAGE_KEYS.TEMPLATES,
-          JSON.stringify(EDUCATION_TEMPLATES),
-        );
-        return EDUCATION_TEMPLATES;
-      }
-      return parsed;
     } catch {
-      return EDUCATION_TEMPLATES;
+      // Ignore storage errors; the bundled templates still work.
     }
+    return EDUCATION_TEMPLATES;
   }
 
   async listPackages(): Promise<PatientPackage[]> {

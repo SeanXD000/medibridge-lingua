@@ -1,7 +1,28 @@
-import { useState } from 'react';
-import { Eye, HeartPulse, Pill, Thermometer } from 'lucide-react';
+import { useState, type JSX } from 'react';
+import { Activity, ClipboardCheck, Droplet, Eye, HeartPulse, Pill, Thermometer } from 'lucide-react';
 import { ILLUSTRATION_ASSETS } from '../data/clinicalData';
 import type { IllustrationKey } from '../types/clinical';
+import {
+  BloodPressureScene,
+  DiabetesCareScene,
+  EyeCareScene,
+  FeverPedsScene,
+  MedicationGuideScene,
+  SurgeryPrepScene,
+  WoundCareScene,
+} from './CareIllustrations';
+
+const SVG_SCENES: Partial<
+  Record<IllustrationKey, (props: { title: string }) => JSX.Element>
+> = {
+  eye_care: EyeCareScene,
+  wound_care: WoundCareScene,
+  medication_guide: MedicationGuideScene,
+  diabetes_care: DiabetesCareScene,
+  blood_pressure: BloodPressureScene,
+  surgery_prep: SurgeryPrepScene,
+  fever_peds: FeverPedsScene,
+};
 
 interface ClinicalIllustrationProps {
   illustrationKey: IllustrationKey;
@@ -16,6 +37,9 @@ const FALLBACK_LABELS: Record<
   eye_care: { label: '眼科術後與點藥照護圖示', Icon: Eye },
   wound_care: { label: '傷口清潔與敷料照護圖示', Icon: HeartPulse },
   medication_guide: { label: '慢性病安全用藥指導圖示', Icon: Pill },
+  diabetes_care: { label: '血糖監測與低血糖急救圖示', Icon: Droplet },
+  blood_pressure: { label: '居家血壓量測圖示', Icon: Activity },
+  surgery_prep: { label: '手術前禁食與準備圖示', Icon: ClipboardCheck },
   fever_peds: { label: '體溫監測與補水照護圖示', Icon: Thermometer },
 };
 
@@ -28,6 +52,17 @@ export function ClinicalIllustration({
   const src = ILLUSTRATION_ASSETS[illustrationKey];
   const fallback = FALLBACK_LABELS[illustrationKey] || FALLBACK_LABELS.eye_care;
   const FallbackIcon = fallback.Icon;
+  const Scene = SVG_SCENES[illustrationKey];
+
+  if (Scene) {
+    return (
+      <div
+        className={`aspect-[4/3] w-full overflow-hidden rounded-xl border border-[#E2E8F0] ${className}`}
+      >
+        <Scene title={alt} />
+      </div>
+    );
+  }
 
   if (hasError || !src) {
     return (

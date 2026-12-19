@@ -30,3 +30,37 @@
     background: #ffffff !important;
   }
 }
+
+/* Gentle motion for patient-facing SVG care illustrations */
+@media (prefers-reduced-motion: no-preference) {
+  .mb-float,
+  .mb-pulse,
+  .mb-twinkle {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .mb-float {
+    animation: mb-float 2.6s ease-in-out infinite;
+  }
+  .mb-pulse {
+    animation: mb-pulse 1.4s ease-in-out infinite;
+  }
+  .mb-twinkle {
+    animation: mb-twinkle 2.2s ease-in-out infinite;
+  }
+}
+
+@keyframes mb-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes mb-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.15); }
+}
+
+@keyframes mb-twinkle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}

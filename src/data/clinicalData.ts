@@ -7,7 +7,10 @@ import type {
   MedicationTemplate,
 } from '../types/clinical';
 
-export const ILLUSTRATION_ASSETS: Record<IllustrationKey, string> = {
+// Legacy photo assets from the AI Studio export. Every key is now drawn as an
+// SVG scene in components/CareIllustrations.tsx; these photos are only used if
+// a key has no scene.
+export const ILLUSTRATION_ASSETS: Partial<Record<IllustrationKey, string>> = {
   eye_care: '/src/assets/images/clinical_eye_care_1795511438480.jpg',
   wound_care: '/src/assets/images/clinical_wound_care_1795511438643.jpg',
   medication_guide: '/src/assets/images/clinical_medication_guide_1795511439024.jpg',
@@ -138,6 +141,54 @@ export const EDUCATION_TEMPLATES: EducationTemplate[] = [
     updatedAt: '2026-11-15',
   },
   {
+    id: 'sur-appendectomy-preop',
+    departmentId: 'surgery',
+    departmentNameZh: '一般外科',
+    titleZh: '急性闌尾炎（盲腸炎）手術前準備',
+    subtitleZh: '依醫囑禁食禁水 · 不可熱敷腹部 · 疼痛加劇立即告知',
+    clinicalSourceText:
+      '手術前請依醫囑開始禁食禁水，通常為術前六至八小時，連開水、口香糖與糖果都不可以吃，以免麻醉時嘔吐嗆到肺部。腹痛期間請勿自行熱敷肚子、按摩腹部或服用止痛藥與瀉藥，以免掩蓋病情或使發炎的闌尾破裂。手術前請取下假牙、眼鏡、隱形眼鏡、戒指項鍊等首飾並卸除指甲油，換上手術衣，並由醫師說明後簽署手術與麻醉同意書。若腹痛突然變得劇烈、擴散到整個肚子、肚子變硬，或出現發燒畏寒，請立即按呼叫鈴通知護理師。',
+    illustrationKey: 'surgery_prep',
+    estimatedSteps: 4,
+    updatedAt: '2026-12-19',
+  },
+  {
+    id: 'sur-appendectomy-postop',
+    departmentId: 'surgery',
+    departmentNameZh: '一般外科',
+    titleZh: '闌尾切除術後照護',
+    subtitleZh: '漸進式進食 · 早期下床活動 · 一個月內避免提重物',
+    clinicalSourceText:
+      '術後依醫師指示從少量喝水開始，沒有噁心嘔吐再漸進改為流質、軟質，最後恢復一般飲食。術後當天或隔天即可在家人陪同下慢慢下床走動，促進腸胃蠕動，減少腸沾黏與肺部感染。咳嗽、打噴嚏或起身時，可用枕頭或雙手輕壓傷口，減輕疼痛。出院後一個月內避免提超過五公斤的重物及劇烈運動。若發燒超過攝氏三十八度、傷口紅腫流膿、肚子越來越痛、持續嘔吐，或無法排氣排便，請立即返院就醫。',
+    illustrationKey: 'wound_care',
+    estimatedSteps: 4,
+    updatedAt: '2026-12-19',
+  },
+  {
+    id: 'sur-cholecystectomy-postop',
+    departmentId: 'surgery',
+    departmentNameZh: '一般外科',
+    titleZh: '膽囊切除術後飲食與照護',
+    subtitleZh: '少量多餐低油飲食 · 肩膀痠痛多會自行緩解 · 黃疸立即返診',
+    clinicalSourceText:
+      '膽囊切除後一至兩個月內，請採少量多餐、低油飲食，避免油炸食物、肥肉、動物皮、奶油與濃湯，再依身體狀況慢慢恢復一般飲食。初期若有腹脹或排便較稀屬於常見現象，通常會逐漸改善。腹腔鏡手術後若感到肩膀痠痛，多為手術時打入腹腔的氣體刺激所致，數天內會自行緩解，可多下床走動幫助改善。若出現皮膚或眼白變黃、尿液顏色變深像茶、發燒畏寒，或右上腹劇烈疼痛，請立即返院就醫。',
+    illustrationKey: 'wound_care',
+    estimatedSteps: 4,
+    updatedAt: '2026-12-19',
+  },
+  {
+    id: 'sur-hernia-postop',
+    departmentId: 'surgery',
+    departmentNameZh: '一般外科',
+    titleZh: '腹股溝疝氣修補術後照護',
+    subtitleZh: '六週內避免提重物與用力 · 預防便秘 · 腫塊再突出立即返診',
+    clinicalSourceText:
+      '術後六週內請避免提超過五公斤的重物、劇烈運動，以及解便時過度用力，以免疝氣復發。請多喝水、多吃蔬菜水果預防便秘。咳嗽或打噴嚏時，可用手輕壓傷口位置保護。鼠蹊部或陰囊出現輕微腫脹、瘀青屬常見現象，術後兩天內可用毛巾包冰袋冰敷，每次約十五分鐘。若腫塊再次突出且推不回去、傷口劇烈疼痛、發燒，或無法排尿，請立即返院就醫。',
+    illustrationKey: 'wound_care',
+    estimatedSteps: 4,
+    updatedAt: '2026-12-19',
+  },
+  {
     id: 'med-diabetes-hypo',
     departmentId: 'internal_med',
     departmentNameZh: '內科慢性病',
@@ -145,7 +196,7 @@ export const EDUCATION_TEMPLATES: EducationTemplate[] = [
     subtitleZh: '依處方餐前或隨餐服藥 · 15 法則急救低血糖',
     clinicalSourceText:
       '請嚴格依照藥袋指示於餐前或隨餐服用降血糖藥物，若該餐未進食請勿自行服藥，以免血糖過低。若出現冒冷汗、心跳加速、手抖、頭暈或極度飢餓感，代表可能發生低血糖，若意識清醒請立即執行「15 法則」：攝取十五公克速效糖分（如三顆方糖、半杯含糖果汁或一湯匙蜂蜜），靜坐十五分鐘後再測血糖。切勿用巧克力或牛奶急救，因油脂吸收太慢。若症狀未改善或昏迷請立刻送急診。',
-    illustrationKey: 'medication_guide',
+    illustrationKey: 'diabetes_care',
     estimatedSteps: 4,
     updatedAt: '2026-11-21',
   },
@@ -157,7 +208,7 @@ export const EDUCATION_TEMPLATES: EducationTemplate[] = [
     subtitleZh: '切勿自行停藥 · 居家血壓記錄與防跌倒',
     clinicalSourceText:
       '降血壓藥物須每日固定時間規律服用，即使居家測量血壓恢復正常也不可擅自減藥或停藥，否則容易引發反彈性血壓飆高增加中風風險。建議採用「722 原則」量測血壓：連續七天、早晚兩時段（起床後與睡前）、每次間隔一分鐘量兩回取平均。服藥後起身變換姿勢請放慢速度，先在床邊坐一分鐘再站立，預防姿勢性低血壓頭暈跌倒。',
-    illustrationKey: 'medication_guide',
+    illustrationKey: 'blood_pressure',
     estimatedSteps: 3,
     updatedAt: '2026-11-17',
   },

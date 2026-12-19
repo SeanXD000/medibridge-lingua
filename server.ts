@@ -373,7 +373,7 @@ ${customNotesZh || '無額外補充'}
 2. 若有提供「本次護理師手動補充藥品」，務必在 customMedicationsTranslated 陣列中針對每筆 id 輸出白話的 ${languageLabel} 翻譯（包含 nameTranslated、colorTranslated、frequencyTranslated、mealTimingLabelTranslated、instructionTranslated、precautionTranslated）；若無則輸出空陣列。
 3. 若有提供「回診預約資訊」，務必將回診科別與備註白話翻譯成 ${languageLabel} 並填入 followUpNoteTranslated；若無則留空字串。
 4. 產生 3 到 6 個具體、有順序的「照護步驟 (careSteps)」，每個步驟只講一件事，步驟說明要口語、親切、可直接照做。提到藥品時請一律使用白話俗稱（如「口服止痛藥」、「抗生素眼藥水」、「胃藥」、「退燒藥水」、「外用消炎藥膏」），不要出現艱澀化學藥品全名或英文學名。
-4. illustrationKey 只能從這四個字串擇一：'eye_care'、'wound_care'、'medication_guide'、'fever_peds'。
+4. illustrationKey 只能從以下字串擇一，請依該步驟內容挑最貼切的：'eye_care'（眼睛照護、點眼藥）、'wound_care'（傷口換藥、引流管）、'medication_guide'（一般用藥）、'diabetes_care'（血糖監測、降血糖藥、低血糖急救）、'blood_pressure'（血壓量測、降血壓藥）、'surgery_prep'（手術前禁食、術前準備）、'fever_peds'（發燒、補水、腸胃炎）。
 5. 若該步驟有絕對禁忌或緊急警訊（例如不可揉眼、不可泡水、低血糖急救、何時該立即回診/通知護理師），請填入 warningHighlightTranslated（使用 ${languageLabel}）與 warningHighlightZh（使用繁體中文）；若無則可留空字串。
 6. 在底部設計 2 題「Teach-Back 理解防錯小測驗 (teachBackQuiz)」，題目必須緊扣剛剛的衛教重點或用藥安全，每題提供 3 個選項，並註明正確選項索引 (0, 1, 或 2) 與答錯時要顯示的溫暖正確解析。
 7. 嚴格依照 JSON Schema 輸出，不要包含額外 markdown 標記。
@@ -615,6 +615,9 @@ ${customNotesZh || '無額外補充'}
         'eye_care',
         'wound_care',
         'medication_guide',
+        'diabetes_care',
+        'blood_pressure',
+        'surgery_prep',
         'fever_peds',
       ];
       const fallbackIllustration: IllustrationKey =

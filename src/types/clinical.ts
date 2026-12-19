@@ -10,6 +10,9 @@ export type IllustrationKey =
   | 'eye_care'
   | 'wound_care'
   | 'medication_guide'
+  | 'diabetes_care'
+  | 'blood_pressure'
+  | 'surgery_prep'
   | 'fever_peds';
 
 export interface LanguageOption {
@@ -195,4 +198,27 @@ export interface CommunicationCard {
   zh: string;
   zhSpeech: string;
   translations: Record<TargetLanguage, string>;
+}
+
+/**
+ * A common surgery or case under a department. Picking one pre-fills the
+ * clinician workbench (education items, medications, care setting, follow-up).
+ */
+export interface CasePreset {
+  id: string;
+  departmentId: DepartmentId;
+  nameZh: string;
+  /** e.g. 術前、術後、門診、急診返家 */
+  stageZh: string;
+  descriptionZh: string;
+  careSetting: CareSetting;
+  templateIds: string[];
+  medicationIds: string[];
+  followUpDays?: number;
+  followUpNoteZh?: string;
+  defaultNotesZh?: string;
+  /** Disease / procedure keywords used to match an imported patient record. */
+  matchKeywords: string[];
+  /** Keywords that tell this stage apart from a sibling preset (e.g. 術前 vs 術後). */
+  stageKeywords?: string[];
 }
