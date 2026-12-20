@@ -780,11 +780,11 @@ export function PatientView({ pkg, onUpdateTeachBack }: PatientViewProps) {
                         />
                         <div>
                           <p
-                            className={`font-semibold text-[#92400E] ${scaleStyles.option}`}
+                            className={`font-semibold text-[#92400E] ${scaleStyles.body}`}
                           >
                             {med.precautionTranslated}
                           </p>
-                          <p className="mt-1 text-xs text-[#B45309]">
+                          <p className={`mt-1.5 leading-relaxed text-[#B45309] ${scaleStyles.zhSub}`}>
                             {med.precautionZh}
                           </p>
                         </div>
@@ -1127,11 +1127,11 @@ export function PatientView({ pkg, onUpdateTeachBack }: PatientViewProps) {
                     key={ws.stepNumber}
                     className="rounded-xl border border-[#FECACA] bg-white px-3.5 py-2.5"
                   >
-                    <p className={`font-semibold text-[#991B1B] ${scaleStyles.option}`}>
+                    <p className={`font-semibold text-[#991B1B] ${scaleStyles.body}`}>
                       {ws.warningHighlightTranslated}
                     </p>
                     {ws.warningHighlightZh && (
-                      <p className="mt-0.5 text-xs text-[#B91C1C]">
+                      <p className={`mt-1 leading-relaxed text-[#B91C1C] ${scaleStyles.zhSub}`}>
                         {ws.warningHighlightZh}
                       </p>
                     )}
@@ -1198,7 +1198,7 @@ export function PatientView({ pkg, onUpdateTeachBack }: PatientViewProps) {
                       }`}
                     >
                       <AlertTriangle
-                        className={`mt-0.5 h-5 w-5 shrink-0 ${
+                        className={`mt-1 h-6 w-6 shrink-0 ${
                           careSetting === 'home'
                             ? 'text-[#DC2626]'
                             : 'text-[#B45309]'
@@ -1207,7 +1207,7 @@ export function PatientView({ pkg, onUpdateTeachBack }: PatientViewProps) {
                       />
                       <div>
                         <p
-                          className={`text-sm font-semibold ${
+                          className={`font-semibold ${scaleStyles.body} ${
                             careSetting === 'home'
                               ? 'text-[#991B1B]'
                               : 'text-[#92400E]'
@@ -1217,7 +1217,7 @@ export function PatientView({ pkg, onUpdateTeachBack }: PatientViewProps) {
                         </p>
                         {step.warningHighlightZh && (
                           <p
-                            className={`mt-1 text-xs ${
+                            className={`mt-1.5 leading-relaxed ${scaleStyles.zhSub} ${
                               careSetting === 'home'
                                 ? 'text-[#B91C1C]'
                                 : 'text-[#B45309]'

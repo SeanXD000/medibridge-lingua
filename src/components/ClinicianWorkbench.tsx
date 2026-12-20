@@ -681,7 +681,38 @@ export function ClinicianWorkbench({
           {/* Step 0: Optional patient record import (parsed locally in the browser) */}
           <PatientRecordImport onApply={handleApplyImportedRecord} />
 
-          {/* Care Setting Mode Switcher + Step 1: Department Filter */}
+          {/* Step 1: Target Language (first so presets below apply directly) */}
+          <div>
+            <h2 className="mb-3 text-base font-semibold text-[#0F172A]">
+              01. 選擇病患母語
+            </h2>
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              {LANGUAGE_OPTIONS.map((lang) => {
+                const isSelected = targetLanguage === lang.code;
+                return (
+                  <button
+                    key={lang.code}
+                    type="button"
+                    onClick={() => setTargetLanguage(lang.code)}
+                    className={`cursor-pointer rounded-xl border px-3 py-3 text-left transition-colors ${
+                      isSelected
+                        ? 'border-[#0F766E] bg-[#F0FDFA] text-[#0F766E]'
+                        : 'border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-[#F8FAFC]'
+                    }`}
+                  >
+                    <div className="text-sm font-semibold">{lang.nameZh}</div>
+                    <div className="mt-0.5 text-xs text-[#475569]">
+                      {lang.nativeName}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <hr className="border-[#E2E8F0]" />
+
+          {/* Care Setting Mode Switcher + Step 2: Department Filter */}
           <div className="space-y-5">
             <div>
               <div className="mb-2.5 flex items-baseline justify-between gap-4">
@@ -764,7 +795,7 @@ export function ClinicianWorkbench({
             <div>
               <div className="mb-3 flex items-baseline justify-between gap-4">
                 <h2 className="text-base font-semibold text-[#0F172A]">
-                  01. 選擇臨床科別
+                  02. 選擇臨床科別
                 </h2>
                 <span className="text-xs text-[#64748B]">
                   {activeDepartmentMeta.englishName}
@@ -881,11 +912,11 @@ export function ClinicianWorkbench({
 
           <hr className="border-[#E2E8F0]" />
 
-          {/* Step 2: Procedure Checkboxes */}
+          {/* Step 3: Procedure Checkboxes */}
           <div>
             <div className="mb-3 flex items-baseline justify-between gap-4">
               <h2 className="text-base font-semibold text-[#0F172A]">
-                02. 勾選處置與衛教項目
+                03. 勾選處置與衛教項目
               </h2>
               <span className="font-mono text-xs text-[#0F766E] tabular-nums">
                 已選 {selectedTemplates.length} 項
@@ -933,12 +964,12 @@ export function ClinicianWorkbench({
 
           <hr className="border-[#E2E8F0]" />
 
-          {/* Step 3: Medication Order Verification (Checklist + Manual Custom Addition) */}
+          {/* Step 4: Medication Order Verification (Checklist + Manual Custom Addition) */}
           <div>
             <div className="mb-3 flex items-baseline justify-between gap-4">
               <div>
                 <h2 className="text-base font-semibold text-[#0F172A]">
-                  03. 本次開立用藥衛教核對
+                  04. 本次開立用藥衛教核對
                 </h2>
                 <p className="mt-0.5 text-xs text-[#64748B]">
                   核對醫囑用藥（非開立處方籤）· 支援勾選科別常見藥物與手動補充自訂藥品
@@ -1322,14 +1353,14 @@ export function ClinicianWorkbench({
 
           <hr className="border-[#E2E8F0]" />
 
-          {/* Step 4: Custom Nurse Instructions */}
+          {/* Step 5: Custom Nurse Instructions */}
           <div>
             <div className="mb-2 flex items-baseline justify-between gap-4">
               <label
                 htmlFor="custom-nurse-notes"
                 className="text-base font-semibold text-[#0F172A]"
               >
-                04. 護理師個別化補充醫囑（選填）
+                05. 護理師個別化補充醫囑（選填）
               </label>
               <span className="text-xs text-[#64748B]">
                 Gemini 將一併白話翻譯
@@ -1355,37 +1386,6 @@ export function ClinicianWorkbench({
                   + {note}
                 </button>
               ))}
-            </div>
-          </div>
-
-          <hr className="border-[#E2E8F0]" />
-
-          {/* Step 5: Target Language */}
-          <div>
-            <h2 className="mb-3 text-base font-semibold text-[#0F172A]">
-              05. 選擇病患母語
-            </h2>
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-              {LANGUAGE_OPTIONS.map((lang) => {
-                const isSelected = targetLanguage === lang.code;
-                return (
-                  <button
-                    key={lang.code}
-                    type="button"
-                    onClick={() => setTargetLanguage(lang.code)}
-                    className={`cursor-pointer rounded-xl border px-3 py-3 text-left transition-colors ${
-                      isSelected
-                        ? 'border-[#0F766E] bg-[#F0FDFA] text-[#0F766E]'
-                        : 'border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-[#F8FAFC]'
-                    }`}
-                  >
-                    <div className="text-sm font-semibold">{lang.nameZh}</div>
-                    <div className="mt-0.5 text-xs text-[#475569]">
-                      {lang.nativeName}
-                    </div>
-                  </button>
-                );
-              })}
             </div>
           </div>
 
