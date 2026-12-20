@@ -29,7 +29,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT || 3000);
-const isProduction = process.env.NODE_ENV === 'production';
+// `npm start` passes --prod so production mode works the same on Windows and on Linux hosts (e.g. Render).
+const isProduction =
+  process.env.NODE_ENV === 'production' || process.argv.includes('--prod');
 
 // Text-generation models. Override in .env if your API key has access to other models.
 const PRIMARY_TEXT_MODEL = process.env.GEMINI_TEXT_MODEL || 'gemini-3.1-flash-lite';

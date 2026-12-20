@@ -1,0 +1,13 @@
+# Render 部署設定（https://render.com）：New → Blueprint → 選這個 GitHub 專案即可。
+# GEMINI_API_KEY 不會寫在這裡，建立時 Render 會請你在網頁上貼上金鑰。
+services:
+  - type: web
+    name: medibridge-lingua
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
