@@ -18,6 +18,10 @@ import type {
   TeachBackQuestion,
   TeachBackResult,
 } from './src/types/clinical';
+import {
+  STEP_SCENE_MAP,
+  getScenesForTemplates,
+} from './src/data/stepIllustrations';
 
 dotenv.config();
 
@@ -96,7 +100,12 @@ async function withGeminiRetry<T>(
       return await operation();
     } catch (error) {
       lastError = error;
-      if (attempt === maxAttempts || !isTransientGeminiError(error)) {
+      // Quota errors (429) will not clear within a second, so quick retries only burn quota.
+      if (
+        attempt === maxAttempts ||
+        !isTransientGeminiError(error) ||
+        getErrorStatusCode(error) === 429
+      ) {
         throw error;
       }
       const delayMs = 750 * attempt + Math.floor(Math.random() * 350);
@@ -106,9 +115,32 @@ async function withGeminiRetry<T>(
   throw lastError;
 }
 
+type QuotaScope = 'minute' | 'day';
+
+/**
+ * Reads a 429 error body: whether the per-minute or the per-day quota ran out,
+ * and how many seconds Gemini suggests waiting (RetryInfo.retryDelay).
+ */
+function getQuotaInfo(error: unknown): {
+  scope: QuotaScope;
+  retryAfterSeconds?: number;
+} {
+  const msg = error instanceof Error ? error.message : String(error);
+  const scope: QuotaScope = /PerDay/i.test(msg) ? 'day' : 'minute';
+  const delayMatch =
+    msg.match(/"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/) ||
+    msg.match(/retry in (\d+(?:\.\d+)?)\s*s/i);
+  const retryAfterSeconds = delayMatch
+    ? Math.ceil(Number(delayMatch[1]))
+    : undefined;
+  return { scope, retryAfterSeconds };
+}
+
 function formatFriendlyGeminiError(error: unknown): {
   status: number;
   message: string;
+  quotaScope?: QuotaScope;
+  retryAfterSeconds?: number;
 } {
   const code = getErrorStatusCode(error);
   if (code === 503) {
@@ -119,10 +151,20 @@ function formatFriendlyGeminiError(error: unknown): {
     };
   }
   if (code === 429) {
+    const { scope, retryAfterSeconds } = getQuotaInfo(error);
+    if (scope === 'day') {
+      return {
+        status: 429,
+        quotaScope: 'day',
+        message:
+          '今日 Gemini 免費額度已用完（每日上限），美國太平洋時間午夜後恢復，約為台灣時間下午 3～4 點。',
+      };
+    }
     return {
       status: 429,
-      message:
-        '目前請求頻率或額度已達上限（429），請稍候片刻再試，或檢查 Settings > Secrets 中的 API 金鑰額度。',
+      quotaScope: 'minute',
+      retryAfterSeconds: retryAfterSeconds ?? 30,
+      message: `Gemini 每分鐘額度暫時用完（429），約 ${retryAfterSeconds ?? 30} 秒後即可再試。`,
     };
   }
   const raw = error instanceof Error ? error.message : '無法生成衛教包，請稍後再試。';
@@ -161,6 +203,7 @@ interface GeminiPackageOutput {
   careSteps: Array<{
     stepNumber: number;
     illustrationKey: IllustrationKey;
+    sceneId?: string;
     titleTranslated: string;
     titleZh: string;
     bodyTranslated: string;
@@ -340,6 +383,13 @@ async function startServer() {
         ? `回診日期：${rawFollowUp.date} ${rawFollowUp.time || '09:00'}｜科別：${rawFollowUp.departmentNameZh || departmentNameZh}｜回診備註：${rawFollowUp.noteZh || `${departmentNameZh}回診檢查`}`
         : '無指定回診日';
 
+      const candidateScenes = getScenesForTemplates(
+        selectedTemplates.map((t) => t.id),
+      );
+      const sceneCatalog = candidateScenes
+        .map((scene) => `- ${scene.id}：${scene.labelZh}`)
+        .join('\n');
+
       const careSettingContext =
         careSetting === 'inpatient'
           ? '【照護情境】：住院觀察中（病患目前在病房住院，請強調住院安全守則、不自行下床防跌、不自行亂吃外面藥物、點滴或傷口異常立即通知護理師）。'
@@ -374,6 +424,9 @@ ${customNotesZh || '無額外補充'}
 3. 若有提供「回診預約資訊」，務必將回診科別與備註白話翻譯成 ${languageLabel} 並填入 followUpNoteTranslated；若無則留空字串。
 4. 產生 3 到 6 個具體、有順序的「照護步驟 (careSteps)」，每個步驟只講一件事，步驟說明要口語、親切、可直接照做。提到藥品時請一律使用白話俗稱（如「口服止痛藥」、「抗生素眼藥水」、「胃藥」、「退燒藥水」、「外用消炎藥膏」），不要出現艱澀化學藥品全名或英文學名。
 4. illustrationKey 只能從以下字串擇一，請依該步驟內容挑最貼切的：'eye_care'（眼睛照護、點眼藥）、'wound_care'（傷口換藥、引流管）、'medication_guide'（一般用藥）、'diabetes_care'（血糖監測、降血糖藥、低血糖急救）、'blood_pressure'（血壓量測、降血壓藥）、'surgery_prep'（手術前禁食、術前準備）、'fever_peds'（發燒、補水、腸胃炎）。
+4-1. sceneId 是該步驟的專屬插圖，請從下方【步驟插圖清單】挑「畫面最符合這一步在做什麼」的一個 id，每個步驟都要選不同的 sceneId，同一份衛教包不可重複；如果清單裡真的沒有合適的，就填空字串。
+【步驟插圖清單】：
+${sceneCatalog}
 5. 若該步驟有絕對禁忌或緊急警訊（例如不可揉眼、不可泡水、低血糖急救、何時該立即回診/通知護理師），請填入 warningHighlightTranslated（使用 ${languageLabel}）與 warningHighlightZh（使用繁體中文）；若無則可留空字串。
 6. 在底部設計 2 題「Teach-Back 理解防錯小測驗 (teachBackQuiz)」，題目必須緊扣剛剛的衛教重點或用藥安全，每題提供 3 個選項，並註明正確選項索引 (0, 1, 或 2) 與答錯時要顯示的溫暖正確解析。
 7. 嚴格依照 JSON Schema 輸出，不要包含額外 markdown 標記。
@@ -455,6 +508,11 @@ ${customNotesZh || '無額外補充'}
                 properties: {
                   stepNumber: { type: Type.INTEGER },
                   illustrationKey: { type: Type.STRING },
+                  sceneId: {
+                    type: Type.STRING,
+                    description:
+                      'One id from the step illustration list that best matches this step. Must be different for every step; empty string if none fits.',
+                  },
                   titleTranslated: {
                     type: Type.STRING,
                     description: translatedFieldNote,
@@ -569,7 +627,15 @@ ${customNotesZh || '無額外補充'}
         console.warn(
           `${PRIMARY_TEXT_MODEL} temporarily unavailable (status ${getErrorStatusCode(primaryError) ?? 'unknown'}), falling back to ${FALLBACK_TEXT_MODEL}`,
         );
-        parsed = await generateWithModel(FALLBACK_TEXT_MODEL, prompt, 2);
+        try {
+          parsed = await generateWithModel(FALLBACK_TEXT_MODEL, prompt, 2);
+        } catch (fallbackError) {
+          // Report the primary model's error (e.g. its 429 retry delay), not the fallback's.
+          console.warn(
+            `${FALLBACK_TEXT_MODEL} also failed (status ${getErrorStatusCode(fallbackError) ?? 'unknown'})`,
+          );
+          throw primaryError;
+        }
       }
 
       // Guard against model drifting into English when non-English targetLanguage is requested
@@ -623,20 +689,40 @@ ${customNotesZh || '無額外補充'}
       const fallbackIllustration: IllustrationKey =
         selectedTemplates[0]?.illustrationKey || 'eye_care';
 
+      const candidateSceneIds = new Set(candidateScenes.map((s) => s.id));
+      const usedSceneIds = new Set<string>();
+
       const normalizedSteps: CareStep[] = (parsed.careSteps || []).map(
-        (step, idx) => ({
-          stepNumber: idx + 1,
-          illustrationKey: allowedKeys.includes(step.illustrationKey)
-            ? step.illustrationKey
-            : fallbackIllustration,
-          titleTranslated: step.titleTranslated,
-          titleZh: step.titleZh,
-          bodyTranslated: step.bodyTranslated,
-          bodyZh: step.bodyZh,
-          warningHighlightTranslated:
-            step.warningHighlightTranslated?.trim() || undefined,
-          warningHighlightZh: step.warningHighlightZh?.trim() || undefined,
-        }),
+        (step, idx) => {
+          const requestedScene = step.sceneId?.trim()
+            ? STEP_SCENE_MAP.get(step.sceneId.trim())
+            : undefined;
+          // Only accept a scene that was offered for these templates and not used by an earlier step.
+          const scene =
+            requestedScene &&
+            candidateSceneIds.has(requestedScene.id) &&
+            !usedSceneIds.has(requestedScene.id)
+              ? requestedScene
+              : undefined;
+          if (scene) usedSceneIds.add(scene.id);
+
+          return {
+            stepNumber: idx + 1,
+            illustrationKey: scene
+              ? scene.category
+              : allowedKeys.includes(step.illustrationKey)
+                ? step.illustrationKey
+                : fallbackIllustration,
+            ...(scene ? { sceneId: scene.id } : {}),
+            titleTranslated: step.titleTranslated,
+            titleZh: step.titleZh,
+            bodyTranslated: step.bodyTranslated,
+            bodyZh: step.bodyZh,
+            warningHighlightTranslated:
+              step.warningHighlightTranslated?.trim() || undefined,
+            warningHighlightZh: step.warningHighlightZh?.trim() || undefined,
+          };
+        },
       );
 
       const normalizedQuiz: TeachBackQuestion[] = (parsed.teachBackQuiz || [])
@@ -774,7 +860,13 @@ ${customNotesZh || '無額外補充'}
     } catch (error) {
       console.error('Error generating patient package:', error);
       const formatted = formatFriendlyGeminiError(error);
-      res.status(formatted.status).json({ error: formatted.message });
+      res.status(formatted.status).json({
+        error: formatted.message,
+        ...(formatted.quotaScope ? { quotaScope: formatted.quotaScope } : {}),
+        ...(formatted.retryAfterSeconds
+          ? { retryAfterSeconds: formatted.retryAfterSeconds }
+          : {}),
+      });
     }
   });
 

@@ -50,6 +50,8 @@ export interface EducationTemplate {
 export interface CareStep {
   stepNumber: number;
   illustrationKey: IllustrationKey;
+  /** 步驟專屬插圖（見 src/data/stepIllustrations.ts）；沒有圖檔時改用 illustrationKey 的手繪插畫 */
+  sceneId?: string;
   titleTranslated: string;
   titleZh: string;
   bodyTranslated: string;

@@ -53,6 +53,9 @@ interface ClinicianWorkbenchProps {
   activePackage: PatientPackage | null;
   isGenerating: boolean;
   generationError: string | null;
+  quotaRetry: { secondsLeft: number; attempt: number } | null;
+  maxQuotaRetries: number;
+  onCancelQuotaRetry: () => void;
   onGeneratePackage: (params: {
     careSetting: CareSetting;
     departmentId: DepartmentId;
@@ -154,6 +157,9 @@ export function ClinicianWorkbench({
   activePackage,
   isGenerating,
   generationError,
+  quotaRetry,
+  maxQuotaRetries,
+  onCancelQuotaRetry,
   onGeneratePackage,
   onSelectActivePackage,
   onOpenPatientView,
@@ -1389,6 +1395,33 @@ export function ClinicianWorkbench({
             </div>
           </div>
 
+          {quotaRetry && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex items-start justify-between gap-3 rounded-xl border border-[#F59E0B] bg-[#FFFBEB] p-3.5 text-sm text-[#92400E]"
+            >
+              <div className="flex items-start gap-2.5">
+                <Clock className="mt-0.5 h-4.5 w-4.5 shrink-0" aria-hidden="true" />
+                <div>
+                  <p className="font-semibold">
+                    Gemini 每分鐘額度暫時用完，{quotaRetry.secondsLeft} 秒後自動重試
+                  </p>
+                  <p className="mt-0.5 text-xs leading-relaxed">
+                    第 {quotaRetry.attempt}/{maxQuotaRetries} 次自動重試，請勿關閉頁面。免費方案每分鐘可產生的次數有限，等待後即可繼續。
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={onCancelQuotaRetry}
+                className="shrink-0 cursor-pointer rounded-lg border border-[#F59E0B] bg-white px-3 py-1.5 text-xs font-semibold text-[#92400E] transition-colors hover:bg-[#FEF3C7]"
+              >
+                取消
+              </button>
+            </div>
+          )}
+
           {generationError && (
             <div
               role="alert"
@@ -1451,9 +1484,27 @@ export function ClinicianWorkbench({
                   <div className="h-4 w-4/6 rounded bg-[#E2E8F0]" />
                 </div>
               </div>
-              <p className="mt-6 text-center text-xs font-medium text-[#0F766E]">
-                正在為病患將醫療詞彙轉換為淺白母語步驟與防錯測驗…
-              </p>
+              {quotaRetry ? (
+                <div className="mt-6 text-center" role="status" aria-live="polite">
+                  <p className="text-sm font-semibold text-[#92400E]">
+                    Gemini 每分鐘額度暫時用完，{quotaRetry.secondsLeft} 秒後自動重試
+                  </p>
+                  <p className="mt-1 text-xs text-[#B45309]">
+                    第 {quotaRetry.attempt}/{maxQuotaRetries} 次自動重試，請勿關閉頁面
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onCancelQuotaRetry}
+                    className="mt-3 cursor-pointer rounded-lg border border-[#F59E0B] bg-white px-3 py-1.5 text-xs font-semibold text-[#92400E] transition-colors hover:bg-[#FEF3C7]"
+                  >
+                    取消自動重試
+                  </button>
+                </div>
+              ) : (
+                <p className="mt-6 text-center text-xs font-medium text-[#0F766E]">
+                  正在為病患將醫療詞彙轉換為淺白母語步驟與防錯測驗…
+                </p>
+              )}
             </div>
           ) : activePackage ? (
             <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6">

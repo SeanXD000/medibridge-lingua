@@ -1158,6 +1158,7 @@ export function PatientView({ pkg, onUpdateTeachBack }: PatientViewProps) {
               <div className="md:col-span-5">
                 <ClinicalIllustration
                   illustrationKey={step.illustrationKey}
+                  sceneId={step.sceneId}
                   alt={step.titleTranslated}
                 />
               </div>

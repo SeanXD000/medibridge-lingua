@@ -12,6 +12,21 @@ import {
   WoundCareScene,
 } from './CareIllustrations';
 
+/**
+ * Step-specific images dropped into src/assets/illustrations/steps/<sceneId>.(png|webp|jpg).
+ * Built at compile time, so only scenes that actually have a file are listed (no 404 requests).
+ */
+const STEP_IMAGE_FILES = import.meta.glob<string>(
+  '../assets/illustrations/steps/*.{png,webp,jpg,jpeg}',
+  { eager: true, import: 'default', query: '?url' },
+);
+const STEP_IMAGES: ReadonlyMap<string, string> = new Map(
+  Object.entries(STEP_IMAGE_FILES).map(([path, url]) => [
+    path.replace(/^.*\//, '').replace(/\.[a-z]+$/i, ''),
+    url,
+  ]),
+);
+
 const SVG_SCENES: Partial<
   Record<IllustrationKey, (props: { title: string }) => JSX.Element>
 > = {
@@ -26,6 +41,8 @@ const SVG_SCENES: Partial<
 
 interface ClinicalIllustrationProps {
   illustrationKey: IllustrationKey;
+  /** Step-specific scene; used when its image file exists, otherwise falls back to illustrationKey */
+  sceneId?: string;
   alt: string;
   className?: string;
 }
@@ -45,14 +62,33 @@ const FALLBACK_LABELS: Record<
 
 export function ClinicalIllustration({
   illustrationKey,
+  sceneId,
   alt,
   className = '',
 }: ClinicalIllustrationProps) {
   const [hasError, setHasError] = useState(false);
+  const [sceneImageFailed, setSceneImageFailed] = useState(false);
+  const sceneImage = sceneId ? STEP_IMAGES.get(sceneId) : undefined;
   const src = ILLUSTRATION_ASSETS[illustrationKey];
   const fallback = FALLBACK_LABELS[illustrationKey] || FALLBACK_LABELS.eye_care;
   const FallbackIcon = fallback.Icon;
   const Scene = SVG_SCENES[illustrationKey];
+
+  if (sceneImage && !sceneImageFailed) {
+    return (
+      <div
+        className={`overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#F0FDFA] ${className}`}
+      >
+        <img
+          src={sceneImage}
+          alt={alt}
+          loading="lazy"
+          onError={() => setSceneImageFailed(true)}
+          className="aspect-[4/3] w-full object-cover"
+        />
+      </div>
+    );
+  }
 
   if (Scene) {
     return (

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, ArrowLeft, Loader2 } from 'lucide-react';
 import { ClinicianWorkbench } from './components/ClinicianWorkbench';
 import { PatientView } from './components/PatientView';
@@ -21,6 +21,10 @@ import type {
   TeachBackResult,
 } from './types/clinical';
 
+// Gemini free-tier per-minute quota: wait and resubmit automatically, at most this many times.
+const MAX_QUOTA_AUTO_RETRIES = 2;
+const MAX_QUOTA_WAIT_SECONDS = 90;
+
 export default function App() {
   const [roleMode, setRoleMode] = useState<AppRoleMode>('clinician');
   const [clinicianSection, setClinicianSection] =
@@ -33,6 +37,12 @@ export default function App() {
   );
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [generationError, setGenerationError] = useState<string | null>(null);
+  // Countdown shown while waiting for Gemini's per-minute quota to free up.
+  const [quotaRetry, setQuotaRetry] = useState<{
+    secondsLeft: number;
+    attempt: number;
+  } | null>(null);
+  const cancelQuotaRetryRef = useRef(false);
   const [deepLinkLoading, setDeepLinkLoading] = useState<boolean>(false);
   const [deepLinkError, setDeepLinkError] = useState<string | null>(null);
 
@@ -96,20 +106,44 @@ export default function App() {
   }) => {
     setIsGenerating(true);
     setGenerationError(null);
+    cancelQuotaRetryRef.current = false;
 
     try {
-      const response = await fetch('/api/packages/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...params,
-          originUrl: window.location.origin,
-        }),
-      });
+      let data: unknown;
+      for (let attempt = 0; ; attempt++) {
+        const response = await fetch('/api/packages/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...params,
+            originUrl: window.location.origin,
+          }),
+        });
 
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data?.error || '伺服器生成失敗，請稍後再試。');
+        data = await response.json();
+        if (response.ok) break;
+
+        const errorBody = data as {
+          error?: string;
+          quotaScope?: 'minute' | 'day';
+          retryAfterSeconds?: number;
+        };
+        const waitSeconds = Math.min(
+          MAX_QUOTA_WAIT_SECONDS,
+          (errorBody.retryAfterSeconds ?? 30) + 2,
+        );
+        const canAutoRetry =
+          response.status === 429 &&
+          errorBody.quotaScope === 'minute' &&
+          attempt < MAX_QUOTA_AUTO_RETRIES;
+        if (!canAutoRetry) {
+          throw new Error(errorBody.error || '伺服器生成失敗，請稍後再試。');
+        }
+
+        const completed = await waitForQuota(waitSeconds, attempt + 1);
+        if (!completed) {
+          throw new Error('已取消自動重試，可稍後再按「立即重試」。');
+        }
       }
 
       const createdPkg = data as PatientPackage;
@@ -125,9 +159,32 @@ export default function App() {
         err instanceof Error ? err.message : '生成過程中發生未知錯誤。';
       setGenerationError(message);
     } finally {
+      setQuotaRetry(null);
       setIsGenerating(false);
     }
   };
+
+  /** Counts down second by second; resolves false if the nurse cancels. */
+  const waitForQuota = (seconds: number, attempt: number) =>
+    new Promise<boolean>((resolve) => {
+      let left = seconds;
+      setQuotaRetry({ secondsLeft: left, attempt });
+      const timer = window.setInterval(() => {
+        if (cancelQuotaRetryRef.current) {
+          window.clearInterval(timer);
+          resolve(false);
+          return;
+        }
+        left -= 1;
+        if (left <= 0) {
+          window.clearInterval(timer);
+          setQuotaRetry(null);
+          resolve(true);
+          return;
+        }
+        setQuotaRetry({ secondsLeft: left, attempt });
+      }, 1000);
+    });
 
   const handleOpenPatientView = (pkg: PatientPackage) => {
     setActivePackage(pkg);
@@ -197,6 +254,11 @@ export default function App() {
           activePackage={activePackage}
           isGenerating={isGenerating}
           generationError={generationError}
+          quotaRetry={quotaRetry}
+          maxQuotaRetries={MAX_QUOTA_AUTO_RETRIES}
+          onCancelQuotaRetry={() => {
+            cancelQuotaRetryRef.current = true;
+          }}
           onGeneratePackage={handleGeneratePackage}
           onSelectActivePackage={(pkg) => setActivePackage(pkg)}
           onOpenPatientView={handleOpenPatientView}
